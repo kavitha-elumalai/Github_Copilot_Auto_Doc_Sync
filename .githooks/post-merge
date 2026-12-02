@@ -1,0 +1,11 @@
+#!/bin/sh
+# Template: install or chain this hook without replacing an existing hook.
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+commit_sha=$(git -C "$repo_root" rev-parse HEAD)
+export PYTHONPATH="$repo_root/src${PYTHONPATH:+:$PYTHONPATH}"
+
+exec python -m docs_sync generate \
+    --source "$repo_root" \
+    --commit "$commit_sha"

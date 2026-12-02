@@ -72,7 +72,11 @@ def test_cli_generates_safe_deterministic_python_and_robot_document(tmp_path):
     second_document = generated_path.read_bytes()
     document = first_document.decode("utf-8")
 
-    assert first_document == second_document
+    timestamp = rb"(?m)^- Last synchronized: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} IST$"
+    timestamp_placeholder = b"- Last synchronized: <IST timestamp>"
+    normalized_first = re.sub(timestamp, timestamp_placeholder, first_document)
+    normalized_second = re.sub(timestamp, timestamp_placeholder, second_document)
+    assert normalized_first == normalized_second
     assert "- Project name: Not Found" in document
     assert "- Version: Not Found" in document
     assert re.search(r"### Dependencies\s+- Not Found", document)
@@ -114,5 +118,5 @@ def test_cli_reports_exact_error_for_empty_repository(tmp_path):
     assert result.returncode == 2
     diagnostic = json.loads(result.stderr)
     assert diagnostic["code"] == "INPUT_RESOLUTION_FAILED"
-    assert diagnostic["message"] == "Repository contains no scannable content."
+    assert diagnostic["message"] == "No repository content was found."
     assert not (repository_path / "PROJECT_DOCS.md").exists()

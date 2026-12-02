@@ -5,13 +5,14 @@
 This document defines the Python architecture for the requirements in
 [`requirements.md`](./requirements.md). The system scans a local repository or
 a GitHub repository reference, extracts documentation metadata for Python and
-Robot Framework projects, and generates `design_document.md` in the repository
+Robot Framework projects, and generates `PROJECT_DOCS.md` in the repository
 root.
 
 The tool does not execute repository code, modify source files, expose
-environment-variable values, or translate documentation. For remote
-repositories, generated output is written to the local checkout only. The tool
-does not commit, push, or otherwise publish generated changes.
+environment-variable values, or translate documentation. For a merged pull
+request, the GitHub Actions workflow commits and pushes only a changed
+`PROJECT_DOCS.md` to the pull request's base branch. The local Git Hook runs
+the CLI after merge and leaves the generated file in the local working tree.
 
 ## 2. High-level architecture
 
@@ -34,7 +35,7 @@ CLI / GitHub Actions / Opt-in Git Hook
                   |
      Safe atomic output writer
                   |
-      <repository root>/design_document.md
+      <repository root>/PROJECT_DOCS.md
 ```
 
 All entry points invoke the same workflow and share reference resolution,
@@ -53,15 +54,18 @@ scanning, extraction, rendering, and error handling.
   embedded URL. The CLI reports a stable error code and sanitized message,
   and returns a non-zero exit status on failure.
 - **GitHub Actions**: Runs on a pull-request `closed` event and proceeds only
-  when the event reports `merged == true`. It pins scanning to the immutable
-  merge-result commit SHA from that event, rather than resolving a moving
-  branch name later. The workflow uses read-only repository and pull-request
-  permissions needed for checkout and reference resolution. It writes the
-  document to the action checkout; it does not commit or push it.
+  when the event reports `merged == true`. It checks out the latest base branch
+  head, verifies that the merge-result SHA from the event is an ancestor, and
+  pins scanning to that checked-out SHA. It uses `contents: write` only for
+  committing a changed `PROJECT_DOCS.md`; it stages and commits no other path.
+  Pushes use the workflow token and do not bypass branch protection. The
+  workflow has no `push` trigger, preventing its own documentation commit
+  from starting another documentation-sync run.
 - **Git Hook**: Provides an opt-in post-merge integration that scans the
-  resulting local `HEAD`. Installation must preserve any existing hook and
-  must not replace it. A generation failure is reported after the merge; it
-  does not attempt to undo or obscure the completed merge.
+  resulting local `HEAD` and generates `PROJECT_DOCS.md` in the working tree.
+  It does not create a commit. Installation must preserve any existing hook
+  and must not replace it. A generation failure is reported after the merge;
+  it does not attempt to undo or obscure the completed merge.
 
 ### Workflow coordinator
 
@@ -73,13 +77,15 @@ partial document after a required operation fails.
 
 - Validate local paths and prepare the requested working tree.
 - Resolve GitHub URLs and requested branches, commits, and pull-request heads.
-  Pull-request metadata is resolved to an immutable SHA before checkout.
+  Pull-request metadata is resolved to an immutable SHA before checkout; for
+  forked pull requests, fetch from the validated head-repository origin.
 - Use Git transport for bulk repository checkout/content and the GitHub API
   only for operations that require PR/reference metadata.
-- For GitHub Actions, use the workflow token with read-only
-  `contents`/`pull-requests` permissions as required. For CLI use, obtain
+- Use read-only GitHub API calls for reference resolution. For CLI use, obtain
   credentials from the environment or a credential provider. Never put tokens
-  in arguments, URLs, logs, diagnostics, or generated documentation.
+  in arguments, URLs, logs, diagnostics, or generated documentation. The
+  Actions workflow separately grants `contents: write` to push its
+  documentation-only commit.
 - Observe GitHub rate-limit headers and `Retry-After`. Retry transient network,
   server, and rate-limit failures only within a finite retry budget, using
   bounded backoff. Do not retry invalid credentials or denied access as
@@ -87,15 +93,16 @@ partial document after a required operation fails.
   `Retry-After` within the request's bounded retry deadline. Exhausted rate
   limits have a distinct error category.
 
-No write permission is requested because remote publication is not in scope.
 The resolver supplies a local checkout/workspace to the scanner. Temporary
-checkout data is cleaned up on completion and failure.
+checkout data is cleaned up on completion and failure. GitHub API requests
+remain read-only; the workflow's narrowly scoped Git push is the only remote
+write.
 
 ### Repository scanner
 
 Walks the selected tree in stable path order and supplies supported text files
 to extractors. It never executes project code. It excludes `.git` internals
-and the generated `design_document.md` from analysis, recognizes binary and
+and the generated `PROJECT_DOCS.md` from analysis, recognizes binary and
 special files before text parsing, and does not follow symlinks. All resolved
 input paths must remain within the repository root.
 
@@ -171,7 +178,7 @@ missing-field fallback.
 Renders a fixed Markdown structure with escaped text and consistent formatting.
 It uses stable ordering for all collections. It preserves the language of the
 repository's existing documentation where identifiable: use the existing
-`design_document.md` language when replacing a prior generated document,
+`PROJECT_DOCS.md` language when replacing a prior generated document,
 otherwise inspect root `README.md` and then other root Markdown files in
 lexical order. If no single language can be identified, the caller must
 provide `--language`; otherwise generation fails with a language-resolution
@@ -184,14 +191,15 @@ The synchronization time is timezone-aware and rendered in
 
 ### Safe atomic output writer
 
-Writes only `design_document.md` in the repository root. It validates that the
+Writes only `PROJECT_DOCS.md` in the repository root. It validates that the
 resolved output path remains inside that root and rejects unsafe symlink/path
 escapes. It writes to a temporary file in the same directory, flushes and
 closes it, then atomically replaces the target. A failed write leaves the
 previous document intact. Temporary files are cleaned up on failure.
 
-The writer does not edit source files. For GitHub inputs, the result remains in
-the local checkout and is not published remotely.
+The writer does not edit source files. For GitHub Actions, a separate commit
+step stages only `PROJECT_DOCS.md` and pushes it to the base branch if and
+only if that file changed.
 
 ## 4. Data flow
 
@@ -205,9 +213,11 @@ the local checkout and is not published remotely.
    values and secret-bearing configuration values are excluded at extraction.
 5. The renderer emits the fixed Markdown structure, using `Not Found` for
    applicable absent data and adding the IST timestamp.
-6. The writer atomically replaces the root `design_document.md`.
-7. The entry point reports success or a sanitized, categorized failure. For
-   remote inputs, no commit or push is performed.
+6. The writer atomically replaces the root `PROJECT_DOCS.md`.
+7. After successful generation, the merged-PR workflow commits and pushes
+   only `PROJECT_DOCS.md` when it differs from the checked-out version. Other
+   entry points leave the generated file in the working tree.
+8. The entry point reports success or a sanitized, categorized failure.
 
 ## 5. Error handling and diagnostics
 
@@ -248,7 +258,8 @@ requirements' repeatability guarantee applies to all content apart from that
 required timestamp. Tests use an injected fixed clock and verify IST output.
 
 The scanner does not execute code, follow symlinks, or read outside the
-repository root. The writer changes only the designated documentation file.
+repository root. The writer changes only the designated documentation file;
+the automation commit stages only that file.
 Environment values, credentials, and secret-bearing configuration values are
 excluded from the model, output, logs, and diagnostics. Tests use sentinel
 secret values and assert they are absent from generated Markdown, logs, and
@@ -268,9 +279,11 @@ surfaced errors.
 - **Git Hook lifecycle**: Installation is opt-in and non-destructive. The
   hook invokes the CLI after merge and reports failures without attempting to
   roll back a completed merge.
-- **Remote output**: No automatic branch write, commit, push, or PR creation.
-  The generated file is available in the checkout only; adding publication
-  requires a separate approved design.
+- **Remote output**: On a successfully merged pull request, the workflow
+  pushes a commit containing only `PROJECT_DOCS.md` when the generated file
+  changed. Local CLI and Git Hook runs do not commit automatically. Branch
+  protection is not bypassed; a rejected push is reported as a workflow
+  failure.
 
 ## 8. Requirement traceability
 
@@ -281,7 +294,7 @@ surfaced errors.
 | Python and Robot Framework analysis | Static metadata extractors |
 | Metadata, configuration, and `Not Found` behavior | Extractors and normalized model |
 | Environment-variable names without values | Line-oriented extractor and diagnostics boundary |
-| Root documentation file and IST timestamp | Renderer and atomic output writer |
+| Root documentation file and IST timestamp | Renderer, atomic output writer, and merged-PR commit step |
 | CLI, merged-PR GitHub Actions, and Git Hooks | Shared workflow entry points |
 | Safe failures and source immutability | Typed errors, scanner boundaries, and output writer |
 | Deterministic output | Stable extraction/rendering; timestamp is the sole exception |
@@ -291,20 +304,22 @@ surfaced errors.
 
 The following decisions are part of this blueprint:
 
-1. A merged-PR Actions run scans the immutable merge-result SHA from the merge
-   event. An explicit CLI PR-head request resolves to that head's immutable
-   SHA instead.
-2. Remote output is generated in the checkout only; no automatic commit,
-   push, or pull request is created.
-3. GitHub access is read-only. Credentials come from a protected environment
-   variable or credential provider and are never passed as CLI arguments.
+1. A merged-PR Actions run checks out the latest base-branch head, verifies
+   the merge-result SHA from the event is in its history, and scans that
+   checkout's immutable SHA. An explicit CLI PR-head request resolves to that
+   head's immutable SHA instead.
+2. The merged-PR workflow commits and pushes only a changed
+   `PROJECT_DOCS.md`; local CLI and hook runs do not commit.
+3. GitHub API reads are rate-limit aware and use protected credentials.
+   Actions pushes use the workflow token with `contents: write`; no permission
+   is used to bypass branch protections.
 4. Git is used for bulk checkout; the API is reserved for reference/PR
    resolution and is rate-limit aware.
 5. Determinism excludes only the required synchronization timestamp.
 6. Secret-safe extraction and sanitized diagnostics apply to all source and
    configuration inputs, not only `.env` files.
 7. The output writer is constrained to an atomic replacement of the root
-   `design_document.md`.
+   `PROJECT_DOCS.md`; the workflow stages only this path.
 8. Hook installation is opt-in and must preserve any pre-existing hook.
 9. The supported-file matrix and extraction precedence in this document are
    the initial supported-input contract. Expanding it requires updating the
