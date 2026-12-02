@@ -19,6 +19,7 @@ src/docs_sync/resolver/github_client.py
 src/docs_sync/resolver/input_resolver.py
 src/docs_sync/security/__init__.py
 src/docs_sync/security/env_sanitizer.py
+src/docs_sync/security/metadata_sanitizer.py
 src/docs_sync/security/redactor.py
 src/github_copilot_auto_doc_sync.egg-info/PKG-INFO
 src/github_copilot_auto_doc_sync.egg-info/SOURCES.txt

@@ -164,15 +164,13 @@ def test_github_resolution_uses_validated_head_origin_and_protected_token(tmp_pa
             )
 
     class FakeGitClient:
-        def snapshot_remote(self, clone_url, revision, token):
+        def snapshot_remote(self, clone_url, revision, token, *, workspace=None):
             assert clone_url == "https://github.com/fork-owner/project-fork.git"
             assert revision == "a" * 40
             assert token == "protected-token"
-            temporary_directory = tempfile.TemporaryDirectory(
-                dir=tmp_path, prefix="resolved-"
-            )
-            (Path(temporary_directory.name) / "snapshot").mkdir()
-            return temporary_directory
+            assert workspace == tmp_path / "remote-workspace"
+            workspace.mkdir()
+            return workspace
 
     with InputResolver(
         git_client=FakeGitClient(),
@@ -182,10 +180,26 @@ def test_github_resolution_uses_validated_head_origin_and_protected_token(tmp_pa
             "https://github.com/base-owner/project",
             ReferenceType.PULL_REQUEST_HEAD,
             "42",
-        )
+        ),
+        workspace=tmp_path / "remote-workspace",
     ) as resolved:
         assert resolved.revision == "a" * 40
         assert resolved.root.is_dir()
+        assert resolved.publication_root == resolved.root
+
+
+def test_github_resolution_requires_persistent_workspace():
+    with pytest.raises(SyncError) as error:
+        InputResolver().resolve(
+            RepositoryInput(
+                "https://github.com/org/project",
+                ReferenceType.BRANCH,
+                "main",
+            )
+        )
+
+    assert error.value.code is ErrorCode.INPUT_RESOLUTION_FAILED
+    assert "--workspace" in error.value._message
 
 
 def test_git_remote_snapshot_fetches_sha_without_checkout(tmp_path):
@@ -203,6 +217,43 @@ def test_git_remote_snapshot_fetches_sha_without_checkout(tmp_path):
         assert _git(source, "status", "--porcelain") == ""
     finally:
         temporary_directory.cleanup()
+
+
+def test_git_remote_snapshot_persists_to_explicit_workspace(tmp_path):
+    source, revision = _make_repository(tmp_path / "source")
+    workspace = tmp_path / "persistent-checkout"
+
+    result = GitClient().snapshot_remote(
+        str(source),
+        revision,
+        token=None,
+        workspace=workspace,
+    )
+
+    assert result == workspace
+    assert (workspace / "project.py").read_text(encoding="utf-8") == (
+        "value = 'committed'\n"
+    )
+    assert not (workspace / ".git").exists()
+    assert _git(source, "status", "--porcelain") == ""
+
+
+def test_git_remote_snapshot_refuses_existing_workspace(tmp_path):
+    workspace = tmp_path / "existing-workspace"
+    workspace.mkdir()
+    existing_file = workspace / "keep.txt"
+    existing_file.write_text("unchanged", encoding="utf-8")
+
+    with pytest.raises(SyncError) as error:
+        GitClient().snapshot_remote(
+            "https://github.com/org/project.git",
+            "a" * 40,
+            token=None,
+            workspace=workspace,
+        )
+
+    assert error.value.code is ErrorCode.INPUT_RESOLUTION_FAILED
+    assert existing_file.read_text(encoding="utf-8") == "unchanged"
 
 
 def test_git_errors_redact_tokens_and_encoded_credentials(monkeypatch):

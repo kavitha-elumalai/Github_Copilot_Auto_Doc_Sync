@@ -62,13 +62,24 @@ class InputResolver:
         self._github = github_client
         self._credential_provider = credential_provider or self._environment_token
 
-    def resolve(self, repository_input: RepositoryInput) -> ResolvedRepository:
+    def resolve(
+        self,
+        repository_input: RepositoryInput,
+        *,
+        workspace: Path | None = None,
+    ) -> ResolvedRepository:
         if not isinstance(repository_input, RepositoryInput):
             raise TypeError("InputResolver requires a RepositoryInput.")
 
         source = repository_input.source.strip()
         if _URL_SCHEME.match(source) or source.startswith("git@"):
-            return self._resolve_github(repository_input, source)
+            return self._resolve_github(repository_input, source, workspace)
+        if workspace is not None:
+            raise SyncError(
+                ErrorCode.INPUT_RESOLUTION_FAILED,
+                "--workspace is only valid for a GitHub repository URL.",
+                path=str(workspace),
+            )
         return self._resolve_local(repository_input, source)
 
     def _resolve_local(
@@ -143,9 +154,17 @@ class InputResolver:
         )
 
     def _resolve_github(
-        self, repository_input: RepositoryInput, source: str
+        self,
+        repository_input: RepositoryInput,
+        source: str,
+        workspace: Path | None,
     ) -> ResolvedRepository:
         owner, repository, clone_url = self._parse_github_url(source)
+        if workspace is None:
+            raise SyncError(
+                ErrorCode.INPUT_RESOLUTION_FAILED,
+                "GitHub URL inputs require a new --workspace directory for persistent output.",
+            )
         if repository_input.reference_type is ReferenceType.WORKING_TREE:
             raise SyncError(
                 ErrorCode.REFERENCE_RESOLUTION_FAILED,
@@ -167,16 +186,24 @@ class InputResolver:
             repository_input.reference_type,
             reference,
         )
-        temporary_directory = self._git.snapshot_remote(
+        snapshot = self._git.snapshot_remote(
             resolved_reference.clone_url,
             resolved_reference.revision,
             token,
+            workspace=workspace,
         )
+        if isinstance(snapshot, Path):
+            return ResolvedRepository(
+                root=snapshot,
+                revision=resolved_reference.revision,
+                source=source,
+                publication_root=snapshot,
+            )
         return ResolvedRepository(
-            root=Path(temporary_directory.name) / "snapshot",
+            root=Path(snapshot.name) / "snapshot",
             revision=resolved_reference.revision,
             source=source,
-            _temporary_directory=temporary_directory,
+            _temporary_directory=snapshot,
         )
 
     @staticmethod

@@ -9,6 +9,7 @@ from pathlib import Path
 from docs_sync.errors import ErrorCode, SyncError
 from docs_sync.limits import MAX_INPUT_FILE_SIZE_BYTES
 from docs_sync.security.env_sanitizer import EnvironmentVariableSanitizer
+from docs_sync.security.metadata_sanitizer import sanitize_metadata_text
 
 _SECTION = re.compile(r"^\s*\*\*\*\s*([^*]+?)\s*\*\*\*\s*$")
 _ENVIRONMENT_NAME = re.compile(r"%\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -117,8 +118,12 @@ class RobotParser:
                 if setting:
                     name = " ".join(setting.group(1).split())
                     value = " ".join(setting.group(2).split())
-                    if value and not _SECRET_KEYS.search(value):
-                        configuration_metadata.add(f"{name}: {value}")
+                    safe_value = sanitize_metadata_text(value)
+                    if (
+                        safe_value
+                        and not _SECRET_KEYS.search(value)
+                    ):
+                        configuration_metadata.add(f"{name}: {safe_value}")
 
             environment_variables.update(
                 match.group(1) for match in _ENVIRONMENT_NAME.finditer(stripped)

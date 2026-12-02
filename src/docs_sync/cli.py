@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -45,6 +45,13 @@ def generate(
         str | None,
         typer.Option("--language", help="Optional document language."),
     ] = None,
+    workspace: Annotated[
+        Path | None,
+        typer.Option(
+            "--workspace",
+            help="New local directory for a persistent GitHub repository snapshot.",
+        ),
+    ] = None,
 ) -> None:
     selections = sum(
         (
@@ -84,6 +91,7 @@ def generate(
         DocumentationWorkflow().generate(
             repository_input,
             language=language,
+            workspace=workspace,
         )
     except SyncError as error:
         ErrorHandler().write(error)

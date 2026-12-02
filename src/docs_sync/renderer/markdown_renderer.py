@@ -8,15 +8,103 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from langdetect import DetectorFactory, LangDetectException, detect_langs
+
 from docs_sync.errors import ErrorCode, SyncError
+from docs_sync.limits import read_text_limited
 from docs_sync.models import NOT_FOUND, ProjectMetadata
+
+DetectorFactory.seed = 0
 
 _IST = ZoneInfo("Asia/Kolkata")
 _MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]<>()#+.!|~-])")
+_LANGUAGE_ALIASES = {
+    "en": "en",
+    "english": "en",
+    "es": "es",
+    "spanish": "es",
+    "español": "es",
+    "fr": "fr",
+    "french": "fr",
+    "français": "fr",
+    "de": "de",
+    "german": "de",
+    "deutsch": "de",
+}
+_LABELS = {
+    "en": {
+        "title": "Project Documentation",
+        "overview": "Project Overview",
+        "name": "Project name",
+        "version": "Version",
+        "description": "Description",
+        "metadata": "Project Metadata",
+        "dependencies": "Dependencies",
+        "environment": "Environment Variables",
+        "routes": "API Routes",
+        "functions": "Functions and Keywords",
+        "directories": "Directory Structure",
+        "configuration_files": "Configuration Files",
+        "configuration_metadata": "Configuration Metadata",
+        "synchronization": "Synchronization",
+        "timestamp": "Last synchronized",
+    },
+    "es": {
+        "title": "Documentación del proyecto",
+        "overview": "Resumen del proyecto",
+        "name": "Nombre del proyecto",
+        "version": "Versión",
+        "description": "Descripción",
+        "metadata": "Metadatos del proyecto",
+        "dependencies": "Dependencias",
+        "environment": "Variables de entorno",
+        "routes": "Rutas de API",
+        "functions": "Funciones y palabras clave",
+        "directories": "Estructura de directorios",
+        "configuration_files": "Archivos de configuración",
+        "configuration_metadata": "Metadatos de configuración",
+        "synchronization": "Sincronización",
+        "timestamp": "Última sincronización",
+    },
+    "fr": {
+        "title": "Documentation du projet",
+        "overview": "Présentation du projet",
+        "name": "Nom du projet",
+        "version": "Version",
+        "description": "Description",
+        "metadata": "Métadonnées du projet",
+        "dependencies": "Dépendances",
+        "environment": "Variables d’environnement",
+        "routes": "Routes API",
+        "functions": "Fonctions et mots-clés",
+        "directories": "Structure des répertoires",
+        "configuration_files": "Fichiers de configuration",
+        "configuration_metadata": "Métadonnées de configuration",
+        "synchronization": "Synchronisation",
+        "timestamp": "Dernière synchronisation",
+    },
+    "de": {
+        "title": "Projektdokumentation",
+        "overview": "Projektübersicht",
+        "name": "Projektname",
+        "version": "Version",
+        "description": "Beschreibung",
+        "metadata": "Projektmetadaten",
+        "dependencies": "Abhängigkeiten",
+        "environment": "Umgebungsvariablen",
+        "routes": "API-Routen",
+        "functions": "Funktionen und Schlüsselwörter",
+        "directories": "Verzeichnisstruktur",
+        "configuration_files": "Konfigurationsdateien",
+        "configuration_metadata": "Konfigurationsmetadaten",
+        "synchronization": "Synchronisierung",
+        "timestamp": "Zuletzt synchronisiert",
+    },
+}
 
 
 class MarkdownRenderer:
-    """Render the fixed English project document structure."""
+    """Render one document using the selected or detected language."""
 
     def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
         self._clock = clock or (lambda: datetime.now(timezone.utc))
@@ -29,7 +117,8 @@ class MarkdownRenderer:
     ) -> str:
         if not isinstance(metadata, ProjectMetadata):
             raise TypeError("MarkdownRenderer requires ProjectMetadata.")
-        resolved_language = self.resolve_language(language)
+        language_code = self.resolve_language(language)
+        labels = _LABELS[language_code]
 
         fields = metadata.to_document_fields()
         now = self._clock()
@@ -42,90 +131,94 @@ class MarkdownRenderer:
             now = now.replace(tzinfo=timezone.utc)
         ist = now.astimezone(_IST)
 
-        if resolved_language != "English":
-            raise SyncError(
-                ErrorCode.LANGUAGE_RESOLUTION_FAILED,
-                "Only the English document language is currently supported.",
-            )
-
         lines = [
-            "# Project Documentation",
+            f"# {labels['title']}",
             "",
-            "## Project Overview",
+            f"## {labels['overview']}",
             "",
-            f"- Project name: {self._escape_text(fields['project_name'])}",
-            f"- Version: {self._escape_text(fields['version'])}",
+            f"- {labels['name']}: {self._escape_text(fields['project_name'])}",
+            f"- {labels['version']}: {self._escape_text(fields['version'])}",
+            f"- {labels['description']}: {self._escape_text(fields['description'])}",
             "",
-            "## Project Metadata",
+            f"## {labels['metadata']}",
             "",
-            "### Dependencies",
+            f"### {labels['dependencies']}",
             *self._render_collection(fields["dependencies"]),
             "",
-            "### Environment Variables",
+            f"### {labels['environment']}",
             *self._render_collection(fields["environment_variables"]),
             "",
-            "### API Routes",
+            f"### {labels['routes']}",
             *self._render_collection(fields["api_routes"]),
             "",
-            "### Functions and Keywords",
+            f"### {labels['functions']}",
             *self._render_collection(fields["functions"]),
             "",
-            "### Directory Structure",
+            f"### {labels['directories']}",
             *self._render_collection(fields["directory_structure"]),
             "",
-            "### Configuration Files",
+            f"### {labels['configuration_files']}",
             *self._render_collection(fields["configuration_files"]),
             "",
-            "### Configuration Metadata",
+            f"### {labels['configuration_metadata']}",
             *self._render_collection(fields["configuration_metadata"]),
             "",
-            "## Synchronization",
+            f"## {labels['synchronization']}",
             "",
-            f"- Last synchronized: {ist.strftime('%Y-%m-%d %H:%M:%S')} IST",
+            f"- {labels['timestamp']}: {ist.strftime('%Y-%m-%d %H:%M:%S')} IST",
             "",
         ]
         return "\n".join(lines)
 
     @staticmethod
     def resolve_language(language: str | None) -> str:
-        if language is None:
-            return "English"
         if not isinstance(language, str) or not language.strip():
             raise SyncError(
                 ErrorCode.LANGUAGE_RESOLUTION_FAILED,
-                "The selected document language is invalid.",
+                "A supported document language must be selected or detected.",
             )
-        normalized = language.strip().lower()
-        if normalized in {"en", "english"}:
-            return "English"
-        return language.strip()
+        normalized = _LANGUAGE_ALIASES.get(language.strip().casefold())
+        if normalized is None:
+            raise SyncError(
+                ErrorCode.LANGUAGE_RESOLUTION_FAILED,
+                "The selected document language is not supported.",
+            )
+        return normalized
 
     @classmethod
     def resolve_existing_language(cls, root: Path) -> str | None:
-        documentation = root / "PROJECT_DOCS.md"
-        candidates = (
-            documentation,
-            root / "README.md",
-            *sorted(
-                (path for path in root.glob("*.md") if path.is_file()),
-                key=lambda path: path.name,
-            ),
+        repository_root = root.resolve()
+        candidates: list[Path] = [
+            repository_root / "PROJECT_DOCS.md",
+            repository_root / "README.md",
+        ]
+        candidates.extend(
+            sorted(
+                (
+                    path
+                    for path in repository_root.glob("*.md")
+                    if path.name.casefold() not in {"project_docs.md", "readme.md"}
+                ),
+                key=lambda path: path.name.casefold(),
+            )
         )
-        languages: set[str] = set()
+
         for candidate in candidates:
-            if not candidate.is_file():
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            text = read_text_limited(candidate)
+            sample = text[:8192]
+            if len(sample.strip()) < 80:
                 continue
             try:
-                text = candidate.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
+                detections = detect_langs(sample)
+            except LangDetectException:
                 continue
-            if re.search(r"[^\x00-\x7F]", text):
-                if re.search(r"[^\x00-\x7F]", text):
-                    languages.add("Unknown")
-            else:
-                languages.add("English")
-        if len(languages) == 1:
-            return "English" if "English" in languages else None
+            if not detections or detections[0].prob < 0.70:
+                continue
+            detected = detections[0].lang
+            if detected in _LABELS:
+                return detected
         return None
 
     @staticmethod

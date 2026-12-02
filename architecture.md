@@ -51,8 +51,11 @@ scanning, extraction, rendering, and error handling.
   do not provide an unambiguous signal. Authentication credentials are read
   from a supported credential provider or protected environment variable
   (`GITHUB_TOKEN` or `GH_TOKEN`), never from command-line arguments or an
-  embedded URL. The CLI reports a stable error code and sanitized message,
-  and returns a non-zero exit status on failure.
+  embedded URL. GitHub URL inputs also require `--workspace` pointing to a
+  new, non-existing directory so the snapshot and generated document persist
+  after the command completes; local inputs reject this option. The CLI
+  reports a stable error code and sanitized message, and returns a non-zero
+  exit status on failure.
 - **GitHub Actions**: Runs on a pull-request `closed` event and proceeds only
   when the event reports `merged == true`. It checks out the latest base branch
   head, verifies that the merge-result SHA from the event is an ancestor, and
@@ -96,7 +99,10 @@ partial document after a required operation fails.
 The resolver supplies a local checkout/workspace to the scanner. Temporary
 checkout data is cleaned up on completion and failure. GitHub API requests
 remain read-only; the workflow's narrowly scoped Git push is the only remote
-write.
+write. For CLI GitHub URL inputs, the caller-provided `--workspace` is the
+persistent publication root. The resolver stages the snapshot beside the
+requested path and publishes it there only after a successful export; an
+existing destination is never overwritten.
 
 ### Repository scanner
 
@@ -188,6 +194,11 @@ variants.
 
 The synchronization time is timezone-aware and rendered in
 `Asia/Kolkata` (IST). The clock is injectable for deterministic tests.
+The supported output languages are English, Spanish, French, and German.
+Language identification checks only the prioritized root Markdown documents,
+skips samples shorter than 80 characters, and accepts a detected language only
+when its confidence is at least 0.70. If no supported language is identified,
+the caller must pass one of the supported languages through `--language`.
 
 ### Safe atomic output writer
 
@@ -271,6 +282,9 @@ surfaced errors.
   metadata and `Retry-After`; retry transient and rate-limit errors for at
   most three attempts per request within a bounded deadline. Authentication
   and authorization failures are terminal.
+- **Dependency audit**: A read-only GitHub Actions workflow runs on pushes and
+  pull requests, installs the pinned project/test dependencies, and audits the
+  resulting environment with a pinned `pip-audit` version.
 - **File/resource limits**: Apply the same documented per-file/resource budget
   to CLI, Actions, and hook runs. The maximum supported input file size is
   16 MiB. Stream line-oriented inputs and process files sequentially. Do not
@@ -279,11 +293,12 @@ surfaced errors.
 - **Git Hook lifecycle**: Installation is opt-in and non-destructive. The
   hook invokes the CLI after merge and reports failures without attempting to
   roll back a completed merge.
-- **Remote output**: On a successfully merged pull request, the workflow
-  pushes a commit containing only `PROJECT_DOCS.md` when the generated file
-  changed. Local CLI and Git Hook runs do not commit automatically. Branch
-  protection is not bypassed; a rejected push is reported as a workflow
-  failure.
+- **Remote output**: GitHub URL CLI runs require a new explicit
+  `--workspace`; snapshot and generated output persist at that path. On a
+  successfully merged pull request, the workflow pushes a commit containing
+  only `PROJECT_DOCS.md` when the generated file changed. Local CLI and Git
+  Hook runs do not commit automatically. Branch protection is not bypassed; a
+  rejected push is reported as a workflow failure.
 
 ## 8. Requirement traceability
 

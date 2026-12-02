@@ -100,9 +100,34 @@ class GitClient:
         return temporary_directory
 
     def snapshot_remote(
-        self, clone_url: str, revision: str, token: str | None
-    ) -> tempfile.TemporaryDirectory:
-        temporary_directory = tempfile.TemporaryDirectory(prefix="docs-sync-")
+        self,
+        clone_url: str,
+        revision: str,
+        token: str | None,
+        *,
+        workspace: Path | None = None,
+    ) -> tempfile.TemporaryDirectory | Path:
+        resolved_workspace: Path | None = None
+        if workspace is not None:
+            resolved_workspace = workspace.expanduser().resolve()
+            if resolved_workspace.exists() or resolved_workspace.is_symlink():
+                raise SyncError(
+                    ErrorCode.INPUT_RESOLUTION_FAILED,
+                    "Remote workspace must be a new, non-existing directory.",
+                    path=str(resolved_workspace),
+                )
+            if not resolved_workspace.parent.is_dir():
+                raise SyncError(
+                    ErrorCode.INPUT_RESOLUTION_FAILED,
+                    "Remote workspace parent directory does not exist.",
+                    path=str(resolved_workspace.parent),
+                )
+            temporary_directory = tempfile.TemporaryDirectory(
+                prefix=".docs-sync-stage-",
+                dir=resolved_workspace.parent,
+            )
+        else:
+            temporary_directory = tempfile.TemporaryDirectory(prefix="docs-sync-")
         base_path = Path(temporary_directory.name)
         git_path = base_path / "repository"
         snapshot_root = base_path / "snapshot"
@@ -125,6 +150,10 @@ class GitClient:
                 check=True,
             )
             self._export_archive(git_path, revision, snapshot_root)
+            if resolved_workspace is not None:
+                os.replace(snapshot_root, resolved_workspace)
+                temporary_directory.cleanup()
+                return resolved_workspace
         except OSError as error:
             temporary_directory.cleanup()
             reason = error.strerror or "I/O error"

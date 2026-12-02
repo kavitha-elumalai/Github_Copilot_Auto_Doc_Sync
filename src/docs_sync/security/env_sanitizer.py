@@ -117,6 +117,33 @@ class EnvironmentVariableSanitizer:
             ) from None
         return tuple(sorted(names))
 
+    def extract_configuration_comments(self, path: Path) -> tuple[str, ...]:
+        if not self._check_file(path):
+            return ()
+        names: set[str] = set()
+        try:
+            with path.open("r", encoding="utf-8") as source:
+                for line in source:
+                    stripped = line.lstrip()
+                    if stripped.startswith("#"):
+                        names.update(self._names_in_comment(stripped))
+                    elif stripped.startswith(";"):
+                        names.update(self._names_in_comment("#" + stripped[1:]))
+        except UnicodeError:
+            raise SyncError(
+                ErrorCode.PARSING_FAILED,
+                "Configuration file comments are not valid UTF-8.",
+                path=str(path),
+            ) from None
+        except OSError as error:
+            reason = error.strerror or "I/O error"
+            raise SyncError(
+                ErrorCode.FILE_READ_FAILED,
+                f"Unable to read configuration comments: {reason}",
+                path=str(path),
+            ) from None
+        return tuple(sorted(names))
+
     @staticmethod
     def _names_in_comment(comment: str) -> set[str]:
         content = comment.lstrip()

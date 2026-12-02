@@ -60,6 +60,8 @@ def test_cli_generates_safe_deterministic_python_and_robot_document(tmp_path):
         str(repository_path),
         "--commit",
         commit_sha,
+        "--language",
+        "English",
     )
 
     first = _run_cli(*command, cwd=tmp_path)
