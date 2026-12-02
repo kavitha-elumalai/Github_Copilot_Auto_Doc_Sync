@@ -7,6 +7,7 @@ import re
 import stat
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
@@ -28,6 +29,7 @@ class ResolvedRepository:
     revision: str | None
     source: str
     publication_root: Path | None = None
+    revision_timestamp: datetime | None = None
     _temporary_directory: tempfile.TemporaryDirectory | None = field(
         default=None, repr=False, compare=False
     )
@@ -144,12 +146,14 @@ class InputResolver:
             repository_input.reference_type.value,
             reference,
         )
+        revision_timestamp = self._git.commit_timestamp(repository_root, revision)
         temporary_directory = self._git.snapshot_local(repository_root, revision)
         return ResolvedRepository(
             root=Path(temporary_directory.name) / "snapshot",
             revision=revision,
             source=source,
             publication_root=repository_root,
+            revision_timestamp=revision_timestamp,
             _temporary_directory=temporary_directory,
         )
 

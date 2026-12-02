@@ -12,12 +12,12 @@ from docs_sync.errors import ErrorCode, SyncError
 class AtomicDocumentWriter:
     def write(self, repository_root: Path, document: str) -> Path:
         root = repository_root.resolve()
-        target = root / "PROJECT_DOCS.md"
+        target = root / "Project_DOCS.md"
 
         if target.is_symlink():
             raise SyncError(
                 ErrorCode.OUTPUT_WRITE_FAILED,
-                "PROJECT_DOCS.md is an unsafe symlink.",
+                "Project_DOCS.md is an unsafe symlink.",
                 path=str(target),
             )
         try:
@@ -25,7 +25,7 @@ class AtomicDocumentWriter:
         except ValueError:
             raise SyncError(
                 ErrorCode.OUTPUT_WRITE_FAILED,
-                "PROJECT_DOCS.md resolves outside the repository root.",
+                "Project_DOCS.md resolves outside the repository root.",
                 path=str(target),
             ) from None
 
@@ -33,7 +33,7 @@ class AtomicDocumentWriter:
         try:
             descriptor, temporary_name = tempfile.mkstemp(
                 dir=root,
-                prefix=".PROJECT_DOCS.",
+                prefix=".Project_DOCS.",
                 suffix=".tmp",
             )
             temporary_path = Path(temporary_name)
@@ -47,7 +47,7 @@ class AtomicDocumentWriter:
             reason = error.strerror or "I/O error"
             raise SyncError(
                 ErrorCode.OUTPUT_WRITE_FAILED,
-                f"Unable to write PROJECT_DOCS.md: {reason}",
+                f"Unable to write Project_DOCS.md: {reason}",
                 path=str(target),
             ) from None
         finally:

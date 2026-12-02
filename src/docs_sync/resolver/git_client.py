@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Sequence
 
@@ -80,6 +81,33 @@ class GitClient:
                 reference=reference,
             )
         return result.stdout.strip()
+
+    def commit_timestamp(self, repository: Path, revision: str) -> datetime:
+        result = self._run(
+            ("show", "-s", "--format=%cI", revision),
+            repository,
+        )
+        if result.returncode:
+            raise SyncError(
+                ErrorCode.REFERENCE_RESOLUTION_FAILED,
+                "Unable to read the selected commit timestamp.",
+                reference=revision,
+            )
+        try:
+            timestamp = datetime.fromisoformat(result.stdout.strip())
+        except ValueError:
+            raise SyncError(
+                ErrorCode.PARSING_FAILED,
+                "Git returned an invalid commit timestamp.",
+                reference=revision,
+            ) from None
+        if timestamp.tzinfo is None:
+            raise SyncError(
+                ErrorCode.PARSING_FAILED,
+                "Git returned an invalid commit timestamp.",
+                reference=revision,
+            )
+        return timestamp
 
     def snapshot_local(self, repository: Path, revision: str) -> tempfile.TemporaryDirectory:
         temporary_directory = tempfile.TemporaryDirectory(prefix="docs-sync-")

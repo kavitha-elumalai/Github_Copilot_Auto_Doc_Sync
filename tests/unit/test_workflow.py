@@ -121,6 +121,6 @@ def test_workflow_persists_github_output_into_requested_workspace(tmp_path):
         workspace=workspace,
     )
 
-    assert output == workspace / "PROJECT_DOCS.md"
+    assert output == workspace / "Project_DOCS.md"
     assert output.is_file()
     assert "remote\\_function" in output.read_text(encoding="utf-8")

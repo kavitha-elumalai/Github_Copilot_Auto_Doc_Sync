@@ -114,6 +114,7 @@ class MarkdownRenderer:
         metadata: ProjectMetadata,
         *,
         language: str | None = None,
+        timestamp: datetime | None = None,
     ) -> str:
         if not isinstance(metadata, ProjectMetadata):
             raise TypeError("MarkdownRenderer requires ProjectMetadata.")
@@ -121,7 +122,7 @@ class MarkdownRenderer:
         labels = _LABELS[language_code]
 
         fields = metadata.to_document_fields()
-        now = self._clock()
+        now = timestamp if timestamp is not None else self._clock()
         if not isinstance(now, datetime):
             raise SyncError(
                 ErrorCode.GENERATION_FAILED,
@@ -189,7 +190,7 @@ class MarkdownRenderer:
     def resolve_existing_language(cls, root: Path) -> str | None:
         repository_root = root.resolve()
         candidates: list[Path] = [
-            repository_root / "PROJECT_DOCS.md",
+            repository_root / "Project_DOCS.md",
             repository_root / "README.md",
         ]
         candidates.extend(

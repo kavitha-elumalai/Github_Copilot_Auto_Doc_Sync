@@ -31,7 +31,7 @@ existing workspace.
 ### [P1] Existing repository documentation language is ignored — Resolved
 
 Language detection follows the documented precedence: existing
-`PROJECT_DOCS.md`, root `README.md`, then other root Markdown files in lexical
+`Project_DOCS.md`, root `README.md`, then other root Markdown files in lexical
 order. Only English, Spanish, French, and German are supported. A language
 must meet the detector confidence threshold; ambiguous or unsupported results
 require an explicit `--language`.

@@ -5,13 +5,13 @@
 This document defines the Python architecture for the requirements in
 [`requirements.md`](./requirements.md). The system scans a local repository or
 a GitHub repository reference, extracts documentation metadata for Python and
-Robot Framework projects, and generates `PROJECT_DOCS.md` in the repository
+Robot Framework projects, and generates `Project_DOCS.md` in the repository
 root.
 
 The tool does not execute repository code, modify source files, expose
 environment-variable values, or translate documentation. For a merged pull
 request, the GitHub Actions workflow commits and pushes only a changed
-`PROJECT_DOCS.md` to the pull request's base branch. The local Git Hook runs
+`Project_DOCS.md` to the pull request's base branch. The local Git Hook runs
 the CLI after merge and leaves the generated file in the local working tree.
 
 ## 2. High-level architecture
@@ -35,7 +35,7 @@ CLI / GitHub Actions / Opt-in Git Hook
                   |
      Safe atomic output writer
                   |
-      <repository root>/PROJECT_DOCS.md
+      <repository root>/Project_DOCS.md
 ```
 
 All entry points invoke the same workflow and share reference resolution,
@@ -60,12 +60,12 @@ scanning, extraction, rendering, and error handling.
   when the event reports `merged == true`. It checks out the latest base branch
   head, verifies that the merge-result SHA from the event is an ancestor, and
   pins scanning to that checked-out SHA. It uses `contents: write` only for
-  committing a changed `PROJECT_DOCS.md`; it stages and commits no other path.
+  committing a changed `Project_DOCS.md`; it stages and commits no other path.
   Pushes use the workflow token and do not bypass branch protection. The
   workflow has no `push` trigger, preventing its own documentation commit
   from starting another documentation-sync run.
 - **Git Hook**: Provides an opt-in post-merge integration that scans the
-  resulting local `HEAD` and generates `PROJECT_DOCS.md` in the working tree.
+  resulting local `HEAD` and generates `Project_DOCS.md` in the working tree.
   It does not create a commit. Installation must preserve any existing hook
   and must not replace it. A generation failure is reported after the merge;
   it does not attempt to undo or obscure the completed merge.
@@ -108,7 +108,7 @@ existing destination is never overwritten.
 
 Walks the selected tree in stable path order and supplies supported text files
 to extractors. It never executes project code. It excludes `.git` internals
-and the generated `PROJECT_DOCS.md` from analysis, recognizes binary and
+and the generated `Project_DOCS.md` from analysis, recognizes binary and
 special files before text parsing, and does not follow symlinks. All resolved
 input paths must remain within the repository root.
 
@@ -184,7 +184,7 @@ missing-field fallback.
 Renders a fixed Markdown structure with escaped text and consistent formatting.
 It uses stable ordering for all collections. It preserves the language of the
 repository's existing documentation where identifiable: use the existing
-`PROJECT_DOCS.md` language when replacing a prior generated document,
+`Project_DOCS.md` language when replacing a prior generated document,
 otherwise inspect root `README.md` and then other root Markdown files in
 lexical order. If no single language can be identified, the caller must
 provide `--language`; otherwise generation fails with a language-resolution
@@ -199,17 +199,20 @@ Language identification checks only the prioritized root Markdown documents,
 skips samples shorter than 80 characters, and accepts a detected language only
 when its confidence is at least 0.70. If no supported language is identified,
 the caller must pass one of the supported languages through `--language`.
+For an immutable local branch or commit reference, the timestamp comes from
+that commit's committer time. Working-tree and remote GitHub inputs use the
+current clock.
 
 ### Safe atomic output writer
 
-Writes only `PROJECT_DOCS.md` in the repository root. It validates that the
+Writes only `Project_DOCS.md` in the repository root. It validates that the
 resolved output path remains inside that root and rejects unsafe symlink/path
 escapes. It writes to a temporary file in the same directory, flushes and
 closes it, then atomically replaces the target. A failed write leaves the
 previous document intact. Temporary files are cleaned up on failure.
 
 The writer does not edit source files. For GitHub Actions, a separate commit
-step stages only `PROJECT_DOCS.md` and pushes it to the base branch if and
+step stages only `Project_DOCS.md` and pushes it to the base branch if and
 only if that file changed.
 
 ## 4. Data flow
@@ -224,9 +227,9 @@ only if that file changed.
    values and secret-bearing configuration values are excluded at extraction.
 5. The renderer emits the fixed Markdown structure, using `Not Found` for
    applicable absent data and adding the IST timestamp.
-6. The writer atomically replaces the root `PROJECT_DOCS.md`.
+6. The writer atomically replaces the root `Project_DOCS.md`.
 7. After successful generation, the merged-PR workflow commits and pushes
-   only `PROJECT_DOCS.md` when it differs from the checked-out version. Other
+   only `Project_DOCS.md` when it differs from the checked-out version. Other
    entry points leave the generated file in the working tree.
 8. The entry point reports success or a sanitized, categorized failure.
 
@@ -264,9 +267,11 @@ document with partial output.
 
 For the same repository snapshot, extraction results, field precedence,
 collection order, directory listing, and Markdown formatting are deterministic.
-The synchronization timestamp is the sole run-dependent document field; the
-requirements' repeatability guarantee applies to all content apart from that
-required timestamp. Tests use an injected fixed clock and verify IST output.
+For immutable local branch and commit inputs, the commit timestamp is stable, so
+repeated generation produces byte-identical documents. The synchronization
+timestamp remains the only run-dependent field for working-tree and remote
+GitHub inputs. Tests verify exact repeatability for a fixed commit and use an
+injected clock for deterministic working-tree timestamp checks.
 
 The scanner does not execute code, follow symlinks, or read outside the
 repository root. The writer changes only the designated documentation file;
@@ -296,7 +301,7 @@ surfaced errors.
 - **Remote output**: GitHub URL CLI runs require a new explicit
   `--workspace`; snapshot and generated output persist at that path. On a
   successfully merged pull request, the workflow pushes a commit containing
-  only `PROJECT_DOCS.md` when the generated file changed. Local CLI and Git
+  only `Project_DOCS.md` when the generated file changed. Local CLI and Git
   Hook runs do not commit automatically. Branch protection is not bypassed; a
   rejected push is reported as a workflow failure.
 
@@ -324,7 +329,7 @@ The following decisions are part of this blueprint:
    checkout's immutable SHA. An explicit CLI PR-head request resolves to that
    head's immutable SHA instead.
 2. The merged-PR workflow commits and pushes only a changed
-   `PROJECT_DOCS.md`; local CLI and hook runs do not commit.
+   `Project_DOCS.md`; local CLI and hook runs do not commit.
 3. GitHub API reads are rate-limit aware and use protected credentials.
    Actions pushes use the workflow token with `contents: write`; no permission
    is used to bypass branch protections.
@@ -334,7 +339,7 @@ The following decisions are part of this blueprint:
 6. Secret-safe extraction and sanitized diagnostics apply to all source and
    configuration inputs, not only `.env` files.
 7. The output writer is constrained to an atomic replacement of the root
-   `PROJECT_DOCS.md`; the workflow stages only this path.
+   `Project_DOCS.md`; the workflow stages only this path.
 8. Hook installation is opt-in and must preserve any pre-existing hook.
 9. The supported-file matrix and extraction precedence in this document are
    the initial supported-input contract. Expanding it requires updating the

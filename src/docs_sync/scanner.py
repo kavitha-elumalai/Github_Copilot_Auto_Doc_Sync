@@ -94,7 +94,7 @@ def scan_repository(
                 for part in relative.parts
             ):
                 continue
-            if path.name == "PROJECT_DOCS.md":
+            if path.name.casefold() == "project_docs.md":
                 continue
             try:
                 if entry.is_symlink():

@@ -1,6 +1,7 @@
 import base64
 import subprocess
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,9 @@ def test_local_branch_resolution_exports_immutable_snapshot(tmp_path):
     ) as resolved:
         assert resolved.is_temporary
         assert resolved.revision == revision
+        assert resolved.revision_timestamp == datetime.fromisoformat(
+            _git(repository, "show", "-s", "--format=%cI", revision)
+        )
         assert (resolved.root / "project.py").read_text(encoding="utf-8") == (
             "value = 'committed'\n"
         )

@@ -132,7 +132,11 @@ class DocumentationWorkflow:
                     ErrorCode.LANGUAGE_RESOLUTION_FAILED,
                     "Unable to identify one supported documentation language; provide --language.",
                 )
-            document = self._renderer.render(metadata, language=selected_language)
+            document = self._renderer.render(
+                metadata,
+                language=selected_language,
+                timestamp=resolved.revision_timestamp,
+            )
             publication_root = resolved.publication_root or resolved.root
             return self._writer.write(publication_root, document)
 

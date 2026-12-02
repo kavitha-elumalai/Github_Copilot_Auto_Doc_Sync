@@ -12,13 +12,13 @@ def test_writer_overwrites_document_without_changing_sources(tmp_path):
 
     target = AtomicDocumentWriter().write(tmp_path, "# Documentation\n")
 
-    assert target == tmp_path / "PROJECT_DOCS.md"
+    assert target == tmp_path / "Project_DOCS.md"
     assert target.read_text(encoding="utf-8") == "# Documentation\n"
     assert source.read_text(encoding="utf-8") == "value = 1\n"
 
 
 def test_writer_preserves_previous_document_after_replacement_failure(monkeypatch, tmp_path):
-    target = tmp_path / "PROJECT_DOCS.md"
+    target = tmp_path / "Project_DOCS.md"
     target.write_text("old document\n", encoding="utf-8")
 
     def fail_replace(source, destination):
@@ -31,13 +31,13 @@ def test_writer_preserves_previous_document_after_replacement_failure(monkeypatc
 
     assert error.value.code is ErrorCode.OUTPUT_WRITE_FAILED
     assert target.read_text(encoding="utf-8") == "old document\n"
-    assert not list(tmp_path.glob(".PROJECT_DOCS.*.tmp"))
+    assert not list(tmp_path.glob(".Project_DOCS.*.tmp"))
 
 
 def test_writer_rejects_document_symlink(monkeypatch, tmp_path):
     outside = tmp_path.parent / "outside-document.md"
     outside.write_text("outside\n", encoding="utf-8")
-    target = tmp_path / "PROJECT_DOCS.md"
+    target = tmp_path / "Project_DOCS.md"
     original_is_symlink = Path.is_symlink
 
     def is_document_symlink(path):

@@ -7,10 +7,10 @@ This plan follows [`requirements.md`](./requirements.md) and
 grouped into implementation phases. Each task records its priority,
 prerequisites, deliverables, verification, and requirement coverage.
 
-The approved output filename is `PROJECT_DOCS.md`. The implementation must
+The approved output filename is `Project_DOCS.md`. The implementation must
 not execute repository code, expose secret values, or modify source files.
 Only the merged-PR GitHub Actions workflow publishes output, and it may commit
-only `PROJECT_DOCS.md` when that file changes.
+only `Project_DOCS.md` when that file changes.
 
 ### Priority definitions
 
@@ -29,7 +29,7 @@ parallel only after their listed prerequisites are complete.
 
 | ID | Priority | Task | Depends on | Deliverables and verification | Coverage |
 | --- | --- | --- | --- | --- | --- |
-| T01 | P0 | Establish package and test baseline | — | Establish or reconcile the Python package layout, entry point, and test configuration. Update the existing end-to-end expectations to the approved `PROJECT_DOCS.md` filename and empty-repository message. Verify the package imports and focused test command runs. | FR-8, FR-11; Edge 1 |
+| T01 | P0 | Establish package and test baseline | — | Establish or reconcile the Python package layout, entry point, and test configuration. Update the existing end-to-end expectations to the approved `Project_DOCS.md` filename and empty-repository message. Verify the package imports and focused test command runs. | FR-8, FR-11; Edge 1 |
 | T02 | P0 | Define metadata and error contracts | T01 | Add typed normalized metadata/result models, field-level `Not Found` representation, source/reference models, and typed error categories. Verify absent values are distinguishable from scan/read/parse failures and serialize predictably. | FR-5, FR-10; NFR-3; Edge 1-8, 10 |
 | T03 | P0 | Implement secret-safe diagnostics | T02 | Centralize safe diagnostic mapping and logging rules. Raw contents, parser excerpts, environment values, credentials, and unsafe upstream bodies must not be logged or surfaced. Add sentinel-secret tests covering diagnostics and logs. | FR-3, FR-6, FR-7; NFR-2, NFR-3; Edge 7, 9 |
 | T04 | P1 | Build bounded repository scanner | T02, T03 | Implement stable traversal, root containment, symlink/special-file handling, binary detection, supported-file classification, `.git` and output-file exclusion, and the 16 MiB limit. Fail with a safe path-specific error for unreadable or required over-budget files; skip non-required binary/unsupported files. Verify ordering, boundaries, and exact empty-repository message. | FR-4, FR-14; NFR-3, NFR-5; Edge 1, 5-6 |
@@ -41,10 +41,10 @@ parallel only after their listed prerequisites are complete.
 | T10 | P1 | Extract Robot Framework metadata | T02, T04 | Parse supported `.robot` and `.resource` files statically for keyword/function-like definitions and relevant project/configuration metadata. Verify comments/environment names, missing source behavior, syntax/read failures, and deterministic results. | FR-4 to FR-7; NFR-3; Edge 2, 4-5, 9-10 |
 | T11 | P1 | Assemble normalized repository metadata | T04, T07-T10 | Combine project fields, dependencies, routes/functions/keywords, environment names, configuration fields, and directory structure in the normalized model. Apply field-level `Not Found`, documented precedence, and stable ordering. Verify all metadata sections are populated or explicitly `Not Found`. | FR-5, FR-7, FR-10; Edge 2-4, 10 |
 | T12 | P1 | Implement language-aware Markdown renderer | T02, T11 | Render the fixed document structure with escaped Markdown, consistent formatting, and stable collection order. Resolve language using the existing generated document, root documentation precedence, then `--language`; fail clearly if ambiguous. Add timezone-aware IST timestamps using an injectable clock. Verify output fields, escaping, language behavior, and fixed-clock determinism. | FR-5, FR-9, FR-10, FR-15; NFR-1, NFR-4, NFR-6; Edge 2-4 |
-| T13 | P1 | Implement safe atomic document writer | T02, T12 | Write only root `PROJECT_DOCS.md`; validate containment and reject unsafe symlink/path escapes. Write a same-directory temporary file and atomically replace the target; retain the old document on failure and clean up temporary files. Verify overwrite behavior, failure safety, and no source-file changes. | FR-8, FR-14; NFR-3, NFR-5 |
+| T13 | P1 | Implement safe atomic document writer | T02, T12 | Write only root `Project_DOCS.md`; validate containment and reject unsafe symlink/path escapes. Write a same-directory temporary file and atomically replace the target; retain the old document on failure and clean up temporary files. Verify overwrite behavior, failure safety, and no source-file changes. | FR-8, FR-14; NFR-3, NFR-5 |
 | T14 | P1 | Integrate workflow coordinator | T04-T13 | Implement the single workflow used by all entry points: resolve input, scan, extract, normalize, render, and write. Stop on fatal failures without emitting partial success output. Verify the local workflow end to end and error propagation. | FR-1, FR-2, FR-4 to FR-10; NFR-3 to NFR-5 |
 | T15 | P1 | Implement CLI interface | T05, T06, T14 | Support local/GitHub source, working tree/branch/commit/PR-head selection, credential-provider use, and optional `--language`. Provide stable exit codes and sanitized diagnostics. Verify help/argument validation, successful generation, invalid inputs, and exact empty-repository behavior. | FR-1 to FR-3, FR-11; NFR-3; Edge 1, 7-8 |
-| T16 | P2 | Add merged-PR GitHub Actions workflow | T06, T15 | Trigger on a closed pull request and run only when `merged == true`. Check out the latest base branch head, verify the event merge SHA is an ancestor, and scan that immutable checkout SHA. Grant `contents: write` only for publishing; stage, commit, and push only `PROJECT_DOCS.md` when changed. Serialize runs per base branch, do not bypass branch protection, and verify event gating, SHA checks, permissions, commit scope, no-change behavior, and CLI invocation. | FR-2, FR-3, FR-8, FR-12; NFR-5 |
+| T16 | P2 | Add merged-PR GitHub Actions workflow | T06, T15 | Trigger on a closed pull request and run only when `merged == true`. Check out the latest base branch head, verify the event merge SHA is an ancestor, and scan that immutable checkout SHA. Grant `contents: write` only for publishing; stage, commit, and push only `Project_DOCS.md` when changed. Serialize runs per base branch, do not bypass branch protection, and verify event gating, SHA checks, permissions, commit scope, no-change behavior, and CLI invocation. | FR-2, FR-3, FR-8, FR-12; NFR-5 |
 | T17 | P2 | Add opt-in post-merge Git Hook integration | T05, T15 | Provide an opt-in hook integration that scans local `HEAD`, refuses to overwrite an existing hook, and reports failures without undoing a completed merge. Verify hook invocation, existing-hook preservation, and failure reporting. | FR-2, FR-13, FR-14; NFR-3, NFR-5 |
 | T18 | P3 | Complete acceptance and regression verification | T14-T17 | Run focused unit, integration, and end-to-end tests across local Python and Robot repositories, GitHub reference resolution with mocks, missing metadata, unreadable/binary/over-budget files, secret sentinels, deterministic ordering, IST timestamps, atomic writes, and automation gating. Confirm all acceptance criteria and source-file immutability. | FR-1 to FR-15; NFR-1 to NFR-6; Edge 1-10 |
 | T19 | P3 | Finalize operator documentation | T15-T18 | Document CLI usage, supported input matrix, credential setup without secrets, GitHub Actions commit behavior, opt-in hook setup, error codes, file-size policy, and local-versus-remote publication behavior. Verify docs agree with the implemented CLI and architecture. | FR-1 to FR-3, FR-11 to FR-13; NFR-3 |
@@ -117,7 +117,7 @@ proceed in parallel after the scanner and metadata/error contracts are ready.
 
 Implementation is ready for release only when:
 
-1. The generated filename is `PROJECT_DOCS.md` and the empty-repository
+1. The generated filename is `Project_DOCS.md` and the empty-repository
    message is exactly `No repository content was found.`
 2. The CLI handles local paths and GitHub URLs with supported references,
    including immutable PR-head/merge-result SHAs and private-repository
@@ -134,7 +134,7 @@ Implementation is ready for release only when:
    unchanged, and failed writes preserve the previous document.
 7. GitHub Actions runs only after a merged pull request, verifies the merge
    SHA is in the checked-out base history, and commits only a changed
-   `PROJECT_DOCS.md`; Git Hook installation is opt-in and does not overwrite
+   `Project_DOCS.md`; Git Hook installation is opt-in and does not overwrite
    an existing hook.
 8. Rate-limit exhaustion, invalid authentication/access, invalid references,
    file-read, parsing, and generation failures have distinct sanitized

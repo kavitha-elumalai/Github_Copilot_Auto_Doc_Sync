@@ -87,7 +87,7 @@ def test_renderer_provides_one_selected_language(language, expected_heading):
     ("filename", "text", "expected_language"),
     [
         (
-            "PROJECT_DOCS.md",
+            "Project_DOCS.md",
             "Este es el documento del proyecto. Contiene información y detalles "
             "sobre la aplicación y sus funciones principales. Descripción completa.",
             "es",
@@ -115,7 +115,7 @@ def test_existing_markdown_language_detection(
 
 
 def test_existing_language_uses_documentation_precedence(tmp_path):
-    (tmp_path / "PROJECT_DOCS.md").write_text(
+    (tmp_path / "Project_DOCS.md").write_text(
         "This is the project documentation. It contains information about the "
         "application, its functions, configuration, and supported dependencies.",
         encoding="utf-8",
