@@ -109,4 +109,4 @@ tests/unit/test_writer.py::test_writer_overwrites_document_without_changing_sour
 tests/unit/test_writer.py::test_writer_preserves_previous_document_after_replacement_failure PASSED [ 99%]
 tests/unit/test_writer.py::test_writer_rejects_document_symlink PASSED   [100%]
 
-============================ 102 passed in 36.81s =============================
+============================ 102 passed in 21.88s =============================
