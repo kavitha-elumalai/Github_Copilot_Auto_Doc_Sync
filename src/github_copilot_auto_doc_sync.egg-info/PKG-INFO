@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: github-copilot-auto-doc-sync
+Version: 0.1.0
+Summary: Generate repository documentation from Python and Robot Framework projects.
+Requires-Python: >=3.11
+Requires-Dist: langdetect==1.0.9
+Requires-Dist: typer==0.29.3
+Provides-Extra: test
+Requires-Dist: pytest==9.2.0; extra == "test"
+Requires-Dist: GitPython==3.2.1; extra == "test"

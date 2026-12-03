@@ -2,6 +2,7 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from git import Repo
 
@@ -60,11 +61,13 @@ def test_cli_generates_safe_deterministic_python_and_robot_document(tmp_path):
         str(repository_path),
         "--commit",
         commit_sha,
+        "--language",
+        "English",
     )
 
     first = _run_cli(*command, cwd=tmp_path)
     assert first.returncode == 0, first.stderr
-    generated_path = repository_path / "PROJECT_DOCS.md"
+    generated_path = repository_path / "Project_DOCS.md"
     first_document = generated_path.read_bytes()
 
     second = _run_cli(*command, cwd=tmp_path)
@@ -75,6 +78,7 @@ def test_cli_generates_safe_deterministic_python_and_robot_document(tmp_path):
     assert first_document == second_document
     assert "- Project name: Not Found" in document
     assert "- Version: Not Found" in document
+    assert "- Description: Not Found" in document
     assert re.search(r"### Dependencies\s+- Not Found", document)
     assert re.search(r"### Configuration Files\s+- Not Found", document)
     assert "COMMENT\\_ONLY\\_TOKEN" in document
@@ -114,5 +118,32 @@ def test_cli_reports_exact_error_for_empty_repository(tmp_path):
     assert result.returncode == 2
     diagnostic = json.loads(result.stderr)
     assert diagnostic["code"] == "INPUT_RESOLUTION_FAILED"
-    assert diagnostic["message"] == "Repository contains no scannable content."
-    assert not (repository_path / "PROJECT_DOCS.md").exists()
+    assert diagnostic["message"] == "No repository content was found."
+    assert not (repository_path / "Project_DOCS.md").exists()
+
+
+def test_cli_generates_document_from_current_workspace_snapshot(tmp_path):
+    workspace = Path(__file__).resolve().parents[2]
+    target_prompt = workspace / ".github" / "prompts" / "code-review.prompt.md"
+    assert target_prompt.is_file()
+
+    snapshot_path = tmp_path / "workspace-snapshot"
+    repository = Repo.clone_from(str(workspace), str(snapshot_path))
+    snapshot_prompt = snapshot_path / ".github" / "prompts" / "code-review.prompt.md"
+    snapshot_prompt_content = snapshot_prompt.read_text(encoding="utf-8")
+
+    result = _run_cli(
+        "generate",
+        "--source",
+        str(snapshot_path),
+        "--commit",
+        repository.head.commit.hexsha,
+        cwd=tmp_path,
+    )
+
+    assert result.returncode == 0, result.stderr
+    document = (snapshot_path / "Project_DOCS.md").read_text(encoding="utf-8")
+    assert document.startswith("# Project Documentation\n")
+    assert "- Project name: github\\-copilot\\-auto\\-doc\\-sync" in document
+    assert "code-review.prompt.md" not in document
+    assert snapshot_prompt.read_text(encoding="utf-8") == snapshot_prompt_content

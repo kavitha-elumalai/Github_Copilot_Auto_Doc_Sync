@@ -16,7 +16,7 @@
    - Configuration metadata
 6. The tool shall extract environment variable names from `.env` files and comments without exposing secret values.
 7. The tool shall preserve environment variable names found in comments and alternate environment files.
-8. The tool shall generate or replace the documentation file in the repository root.
+8. The tool shall generate or replace `Project_DOCS.md` in the repository root.
 9. The documentation shall include the last synchronization timestamp in IST.
 10. The tool shall present missing metadata fields and configuration files as `Not Found`.
 11. The tool shall provide a command-line interface.
@@ -66,4 +66,4 @@
 
 ## Documentation Filename Resolution
 
-The source story requires `PROJECT_DOCS.md`, while the clarifications specify a file named `design_document` in the root and do not require the earlier filename. To avoid deleting or leaving ambiguity in the deliverable, the implementation shall use `design_document.md` unless the project owner explicitly confirms a different final filename.
+The source story requires `Project_DOCS.md`, while earlier clarifications proposed `design_document.md`. The project owner has confirmed `Project_DOCS.md` as the final filename. The implementation shall generate or replace `Project_DOCS.md` in the repository root.

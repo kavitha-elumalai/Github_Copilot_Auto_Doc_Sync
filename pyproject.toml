@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "github-copilot-auto-doc-sync"
+version = "0.1.0"
+description = "Generate repository documentation from Python and Robot Framework projects."
+requires-python = ">=3.11"
+dependencies = [
+    "langdetect==1.0.9",
+    "typer==0.29.3",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest==9.2.0",
+    "GitPython==3.2.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["docs_sync*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
