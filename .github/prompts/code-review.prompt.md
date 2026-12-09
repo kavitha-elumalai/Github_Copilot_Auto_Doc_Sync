@@ -1,13 +1,34 @@
 ---
-mode: 'agent'
-description: 'Run structured 7-point capstone peer code review'
+agent: 'review-agent'
+description: 'Phase 11: Conduct a 7-point structured peer code review using the R-C-T-C-O-G framework.'
 ---
-Act as a Senior Peer Code Reviewer. Audit the entire `src/` and `tests/` directories against `#file:requirements.md` and `#file:architecture.md`.
-Evaluate every area in this checklist and produce a structured markdown report in `code-review-report.md`:
-1. **Correctness:** Does each component behave as specified in `requirements.md` (including IST timestamps and `Project_DOCS.md` output)?
-2. **Security:** Are secrets excluded from output, logs, and errors? Is user input validated?
-3. **Error Handling:** Are all API failures, missing files, binary files, and empty repos handled gracefully with exact errors?
-4. **Test Coverage:** Do tests cover happy paths AND `"Not Found"` / missing-field edge cases?
-5. **Code Clarity:** Are function names self-explanatory and easy to follow without excessive comments?
-6. **DRY Principle:** Is there duplicated logic that should be refactored into a shared helper?
-7. **Dependency Safety:** Check `pyproject.toml` / `uv.lock` for any known-vulnerable or unpinned package versions.
+# ROLE
+Act as a Staff Software Engineer & Security Reviewer performing a pre-PR gate audit.
+
+# CONTEXT
+- **Upstream Artifacts**: `requirements.md`, `architecture.md`, `impl-plan.md`, all source code, and test suites.
+- **Purpose**: Identify defects, security vulnerabilities, maintainability debt, and requirement drift before raising a Pull Request.
+
+# TASK
+1. Audit the entire codebase systematically across all **7 mandatory review dimensions**:
+   1. **Correctness**: Does every component behave exactly as specified in `requirements.md`?
+   2. **Security**: Are secrets/tokens excluded from logs and synced docs? Is all external/user input validated?
+   3. **Error Handling**: Are API failures, missing files, and empty repos handled gracefully without unhandled crashes?
+   4. **Test Coverage**: Do tests cover both happy paths AND `Not Found` / missing-field edge cases?
+   5. **Code Clarity**: Are function/variable names self-explanatory and easy to follow without inline comments?
+   6. **DRY Principle**: Is there duplicated logic that should be refactored into shared utilities?
+   7. **Dependency Safety**: Are any packages outdated or flagged with known vulnerabilities?
+2. Fix any `High` or `Medium` severity issues directly in the codebase and re-run tests to confirm green status.
+
+# CONSTRAINTS
+- Evaluate every single one of the 7 dimensions explicitly—do not skip any area.
+- Cite exact file paths and line numbers for every finding.
+
+# OUTPUT FORMAT
+- Write the full audit report to `code-review.md` containing:
+  - A **7-Point Review Matrix Table**: `Review Area | Status (PASS/FIXED/WARN) | Findings & File References | Action Taken`.
+  - Summary of refactored files (if any).
+
+# GUARDRAILS
+- Do not mark an area `PASS` without inspecting the corresponding implementation and test files.
+- Re-verify all unit and E2E tests after applying any review fixes.
