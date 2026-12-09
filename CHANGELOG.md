@@ -29,7 +29,7 @@
 
 ### Verification
 
-- `.venv\Scripts\python.exe -m pytest -v`: **102 passed**; the complete
-  terminal output is saved in `e2e-verification-pytest.txt`.
+- `.venv\Scripts\python.exe -m pytest -v`: **102 passed in 21.88s**; the
+  complete terminal output is saved in `e2e-verification-pytest.txt`.
 - `uv build`: succeeded and created the source distribution and wheel. The
   build emitted a warning because the repository has no root README file.
