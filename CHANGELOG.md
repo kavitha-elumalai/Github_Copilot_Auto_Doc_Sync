@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Added reusable Agentic SDLC agents and prompts for requirements, architecture,
+  design review, implementation, QA, hardening, and release review.
+- Added an orchestrator skill that gates Phase 12 pull request creation on
+  explicit approval and records the actual result in the Phase 13 report.
+
+### Changed
+
+- Updated the seven-point code review prompt to provide a consistent pre-PR
+  review workflow.
+
 ## [0.1.0] - 2026-12-02 — Automated Documentation Sync
 
 ### Added
